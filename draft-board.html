@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0E1216">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Draft Board</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;margin:0;padding:0}
+html,body{height:100%;overscroll-behavior:none}
+body{background:#0E1216;color:#EDF2F5;
+     font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,system-ui,sans-serif}
+button,input{font-family:inherit;border:none;background:none;color:inherit;touch-action:manipulation}
+.mono{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-variant-numeric:tabular-nums}
+.cond{font-family:"Avenir Next Condensed","Roboto Condensed","Arial Narrow",Impact,sans-serif;
+      letter-spacing:.3px}
+#app{height:100vh;height:100dvh;max-height:100dvh;display:flex;flex-direction:column;
+     max-width:520px;margin:0 auto;position:relative;overflow:hidden}
+
+.top{flex:0 0 auto;background:#0E1216;border-bottom:1px solid #232D36;
+     padding-top:env(safe-area-inset-top)}
+.clockbar{display:flex;align-items:center;gap:8px;padding:10px 12px 8px}
+.clockbar.live{background:linear-gradient(180deg,#2A2008,#0E1216);border-bottom:1px solid #4A3A0E}
+.pickno{font-size:29px;font-weight:700;line-height:.92}
+.live .pickno{color:#FFC53D}
+.sub{font-size:11px;color:#7C8B99;letter-spacing:.3px;text-transform:uppercase;font-weight:600;margin-top:4px}
+.sub b{color:#EDF2F5;font-weight:700}
+.live .sub b{color:#FFC53D}
+.sq{width:36px;height:36px;flex:0 0 36px;border-radius:9px;background:#171E25;border:1px solid #232D36;
+    font-size:17px;color:#8B98A4;display:flex;align-items:center;justify-content:center}
+.searchrow{display:flex;gap:8px;padding:0 12px 8px}
+.search{flex:1;background:#171E25;border:1px solid #232D36;border-radius:10px;padding:10px 12px;
+        color:#EDF2F5;font-size:16px;outline:none}
+.search::placeholder{color:#5B6874}
+.chips{display:flex;gap:6px;padding:0 12px 9px;overflow-x:auto;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{padding:7px 13px;border-radius:999px;background:#171E25;border:1px solid #232D36;
+      font-size:12px;font-weight:700;letter-spacing:.5px;color:#8B98A4;white-space:nowrap}
+.chip.on{background:#EDF2F5;color:#0E1216;border-color:#EDF2F5}
+
+.pane{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;
+      padding-bottom:120px;overscroll-behavior:contain}
+.hide{display:none!important}
+.row{display:flex;align-items:stretch;border-bottom:1px solid #1B242C;position:relative;
+     transition:opacity .24s ease,transform .24s ease}
+.row.out{opacity:0;transform:translateX(-14px)}
+.strike{position:absolute;left:8px;right:8px;top:50%;height:2px;background:#FF6B5A;border-radius:2px;
+        transform:scaleX(0);transform-origin:left;z-index:2;pointer-events:none}
+.row.out .strike{transform:scaleX(1);transition:transform .2s ease}
+.row.out .strike.mine{background:#FFC53D}
+.main{flex:1;display:flex;align-items:center;gap:10px;padding:9px 4px 9px 10px;min-height:62px;text-align:left}
+.rk{font-size:12px;color:#5B6874;width:27px;flex:0 0 27px;text-align:right}
+.nmwrap{flex:1;min-width:0}
+.nm{font-size:20px;font-weight:600;line-height:1.05;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.meta{font-size:11px;color:#7C8B99;margin-top:3px;display:flex;align-items:center;gap:6px;font-weight:500}
+.pdot{width:7px;height:7px;border-radius:2px;flex:0 0 7px}
+.right{display:flex;flex-direction:column;align-items:flex-end;justify-content:center;gap:4px;
+       padding-right:8px;flex:0 0 auto}
+.adp{font-size:11px;color:#5B6874}
+.v{font-size:9.5px;font-weight:700;letter-spacing:.7px;padding:3px 6px;border-radius:5px}
+.v.now{background:#FF6B5A;color:#170606}
+.v.tight{background:rgba(255,197,61,.14);color:#FFC53D;box-shadow:inset 0 0 0 1px rgba(255,197,61,.4)}
+.v.wait{color:#5B6874}
+.v.early{color:#5B6874;text-decoration:line-through;text-decoration-color:#3E4A55}
+.plus{width:48px;flex:0 0 48px;border-left:1px solid #1B242C;display:flex;align-items:center;
+      justify-content:center;font-size:22px;color:#FFC53D;background:rgba(255,197,61,.05)}
+.undoB{width:48px;flex:0 0 48px;border-left:1px solid #1B242C;display:flex;align-items:center;
+       justify-content:center;font-size:18px;color:#5B6874}
+
+.nav{position:absolute;bottom:0;left:0;right:0;display:flex;background:#0E1216;
+     border-top:1px solid #232D36;padding-bottom:env(safe-area-inset-bottom);z-index:25}
+.nav button{flex:1;padding:12px 4px 14px;font-size:11px;font-weight:700;letter-spacing:.6px;color:#5B6874}
+.nav button.on{color:#EDF2F5;box-shadow:inset 0 2px 0 #FFC53D}
+.badge{display:inline-block;margin-left:4px;background:#232D36;border-radius:99px;padding:1px 5px;font-size:10px}
+
+#toast{position:absolute;left:12px;right:12px;bottom:70px;background:#1E2831;border:1px solid #33414D;
+       border-radius:12px;padding:11px 12px;display:flex;align-items:center;gap:10px;z-index:30;
+       box-shadow:0 8px 24px rgba(0,0,0,.5)}
+#toast .t{flex:1;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#toast button{color:#FFC53D;font-weight:700;font-size:12px;letter-spacing:.6px;padding:4px 6px}
+
+.sheet{position:absolute;inset:0;background:rgba(6,9,12,.82);z-index:40;display:flex;align-items:flex-end}
+.sheetin{background:#141B22;border-top:1px solid #2A3641;width:100%;border-radius:16px 16px 0 0;
+         padding:18px 16px calc(26px + env(safe-area-inset-bottom));max-height:88dvh;overflow-y:auto}
+.lbl{font-size:11px;color:#7C8B99;letter-spacing:.8px;font-weight:700;text-transform:uppercase;margin-bottom:8px}
+.grid{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px}
+.opt{padding:10px 0;width:52px;text-align:center;border-radius:9px;background:#1C242C;
+     border:1px solid #2A3641;font-size:14px;color:#9AA8B4}
+.opt.on{background:#FFC53D;color:#171203;border-color:#FFC53D;font-weight:700}
+.wide{width:100%;padding:14px;border-radius:11px;background:#FFC53D;color:#171203;font-weight:700;
+      font-size:15px;text-align:center}
+.ghost{width:100%;padding:13px;border-radius:11px;background:#1C242C;color:#9AA8B4;font-weight:600;
+       font-size:13px;text-align:center;margin-top:8px}
+.rule{font-size:12.5px;color:#8B98A4;line-height:1.5;background:#141B22;border-left:2px solid #FFC53D;
+      padding:9px 11px;margin:10px 12px 4px;border-radius:0 8px 8px 0}
+.empty{padding:44px 24px;text-align:center;color:#5B6874;font-size:13px;line-height:1.7}
+.sec{padding:14px 12px 6px;font-size:11px;letter-spacing:.8px;color:#5B6874;font-weight:700}
+#setup{flex:1 1 auto;min-height:0;overflow-y:auto;padding:34px 20px 44px}
+@media (prefers-reduced-motion:reduce){.row,.strike{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="setup">
+    <div class="cond" style="font-size:42px;font-weight:700;line-height:.95">DRAFT BOARD</div>
+    <div style="color:#7C8B99;font-size:13px;margin:9px 0 28px;line-height:1.5">
+      Your Stacked rankings in order, with the pick each guy normally goes in ESPN rooms.
+    </div>
+    <div class="lbl">Teams in league</div>
+    <div class="grid" id="suTeams"></div>
+    <div class="lbl">Your draft slot</div>
+    <div class="grid" id="suSlot"></div>
+    <button class="wide" id="suGo">Start draft</button>
+    <div style="color:#5B6874;font-size:12px;margin-top:20px;line-height:1.7">
+      Tap a player when he's picked.<br>Tap <span style="color:#FFC53D">+</span> when you take him.
+    </div>
+  </div>
+
+  <div class="top hide" id="top">
+    <div class="clockbar" id="clockbar">
+      <div style="flex:1;min-width:0">
+        <div class="pickno cond" id="pickno">PICK 1</div>
+        <div class="sub" id="subline"></div>
+      </div>
+      <button class="sq" id="minus">&minus;</button>
+      <button class="sq" id="plus2">+</button>
+      <button class="sq" id="gear">&#9881;</button>
+    </div>
+    <div id="boardctl">
+      <div class="searchrow">
+        <input class="search" id="q" placeholder="Search a name&hellip;" autocomplete="off"
+               autocorrect="off" autocapitalize="off" spellcheck="false">
+        <button class="sq hide" id="qx">&times;</button>
+      </div>
+      <div class="chips" id="chips"></div>
+    </div>
+  </div>
+
+  <div class="pane hide" id="board"><div id="ruleslot"></div><div id="rows"></div>
+    <div class="empty hide" id="noneLeft">Nobody left matching that.<br>Clear the search or switch position.</div>
+  </div>
+  <div class="pane hide" id="mine"></div>
+  <div class="pane hide" id="log"></div>
+
+  <div id="toast" class="hide"><div class="t" id="toastT"></div><button id="toastU">UNDO</button></div>
+
+  <div class="nav hide" id="nav">
+    <button data-tab="board" class="on">BOARD</button>
+    <button data-tab="mine">MY TEAM<span class="badge mono" id="bMine">0</span></button>
+    <button data-tab="log">TAKEN<span class="badge mono" id="bLog">0</span></button>
+  </div>
+
+  <div class="sheet hide" id="sheet">
+    <div class="sheetin" id="sheetin">
+      <div class="lbl">Teams</div><div class="grid" id="stTeams"></div>
+      <div class="lbl">Your slot</div><div class="grid" id="stSlot"></div>
+      <button class="ghost" id="tgKD"></button>
+      <button class="ghost" id="rsCount"></button>
+      <button class="ghost" id="wipe" style="color:#FF6B5A">Start a new draft</button>
+      <button class="wide" id="sheetDone" style="margin-top:14px">Done</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const P=[[1,"Jahmyr Gibbs","RB","DET",1,1],[2,"Bijan Robinson","RB","ATL",2,2],[3,"Ja'Marr Chase","WR","CIN",1,4],[4,"Puka Nacua","WR","LAR",2,5],[5,"Jaxon Smith-Njigba","WR","SEA",3,6],[6,"Christian McCaffrey","RB","SF",3,7],[7,"Jonathan Taylor","RB","IND",4,8],[8,"Amon-Ra St. Brown","WR","DET",4,8],[9,"James Cook","RB","BUF",5,12],[10,"CeeDee Lamb","WR","DAL",5,11],[11,"Saquon Barkley","RB","PHI",6,15],[12,"Justin Jefferson","WR","MIN",6,12],[13,"Kenneth Walker III","RB","KC",7,22],[14,"Chase Brown","RB","CIN",8,22],[15,"Derrick Henry","RB","BAL",9,19],[16,"De'Von Achane","RB","MIA",10,12],[17,"Omarion Hampton","RB","LAC",11,25],[18,"Drake London","WR","ATL",7,18],[19,"Brock Bowers","TE","LV",1,24],[20,"Nico Collins","WR","HOU",8,27],[21,"A.J. Brown","WR","NE",9,27],[22,"George Pickens","WR","DAL",10,31],[23,"Ashton Jeanty","RB","LV",12,18],[24,"Chris Olave","WR","NO",11,31],[25,"Malik Nabers","WR","NYG",12,34],[26,"DeVonta Smith","WR","PHI",13,40],[27,"Kyren Williams","RB","LAR",13,41],[28,"Trey McBride","TE","ARI",2,21],[29,"Breece Hall","RB","NYJ",14,34],[30,"Tee Higgins","WR","CIN",14,55],[31,"Javonte Williams","RB","DAL",15,35],[32,"Zay Flowers","WR","BAL",15,41],[33,"Josh Allen","QB","BUF",1,22],[34,"Jeremiyah Love","RB","ARI",16,23],[35,"Rashee Rice","WR","KC",16,22],[36,"Jaylen Waddle","WR","DEN",17,56],[37,"Garrett Wilson","WR","NYJ",18,36],[38,"Ladd McConkey","WR","LAC",19,50],[39,"Colston Loveland","TE","CHI",3,45],[40,"Tetairoa McMillan","WR","CAR",20,41],[41,"Emeka Egbuka","WR","TB",21,48],[42,"Josh Jacobs","RB","GB",17,37],[43,"Travis Etienne","RB","NO",18,43],[44,"D'Andre Swift","RB","CHI",19,63],[45,"Luther Burden","WR","CHI",22,76],[46,"Terry McLaurin","WR","WAS",23,59],[47,"Lamar Jackson","QB","BAL",2,39],[48,"Jameson Williams","WR","DET",24,67],[49,"Davante Adams","WR","LAR",25,46],[50,"D.J. Moore","WR","BUF",26,62],[51,"Tyler Warren","TE","IND",4,51],[52,"Cam Skattebo","RB","NYG",20,44],[53,"Bucky Irving","RB","TB",21,53],[54,"Quinshon Judkins","RB","CLE",22,54],[55,"Christian Watson","WR","GB",27,95],[56,"David Montgomery","RB","HOU",23,69],[57,"Rome Odunze","WR","CHI",28,64],[58,"Mike Evans","WR","SF",29,94],[59,"Parker Washington","WR","JAX",30,93],[60,"Bhayshul Tuten","RB","JAX",24,72],[61,"Drake Maye","QB","NE",3,47],[62,"Joe Burrow","QB","CIN",4,59],[63,"Jayden Daniels","QB","WAS",5,51],[64,"Jadarian Price","RB","SEA",25,75],[65,"Rhamondre Stevenson","RB","NE",26,83],[66,"Jalen Hurts","QB","PHI",6,51],[67,"TreVeyon Henderson","RB","NE",27,78],[68,"Marvin Harrison Jr.","WR","ARI",31,85],[69,"Tucker Kraft","TE","GB",5,89],[70,"Jaylen Warren","RB","PIT",28,97],[71,"Caleb Williams","QB","CHI",7,92],[72,"Carnell Tate","WR","TEN",32,78],[73,"Sam LaPorta","TE","DET",6,72],[74,"Brian Thomas Jr.","WR","JAX",33,103],[75,"Justin Herbert","QB","LAC",8,106],[76,"Jonathon Brooks","RB","CAR",29,115],[77,"DK Metcalf","WR","PIT",34,86],[78,"Tony Pollard","RB","TEN",30,105],[79,"Harold Fannin","TE","CLE",7,75],[80,"Dak Prescott","QB","DAL",9,85],[81,"Trevor Lawrence","QB","JAX",10,92],[82,"Chris Godwin","WR","TB",35,142],[83,"Rico Dowdle","RB","PIT",31,103],[84,"J.K. Dobbins","RB","DEN",32,115],[85,"Josh Downs","WR","IND",36,137],[86,"Kyle Pitts","TE","ATL",8,65],[87,"Quentin Johnston","WR","LAC",37,137],[88,"Jayden Reed","WR","GB",38,125],[89,"Jacory Croskey-Merritt","RB","WAS",33,131],[90,"Michael Wilson","WR","ARI",39,103],[91,"Blake Corum","RB","LAR",34,135],[92,"Stefon Diggs","WR","WAS",40,127],[93,"Brock Purdy","QB","SF",11,102],[94,"Courtland Sutton","WR","DEN",41,79],[95,"Jordan Addison","WR","MIN",42,114],[96,"Michael Pittman","WR","PIT",43,91],[97,"Alec Pierce","WR","IND",44,101],[98,"Chuba Hubbard","RB","CAR",35,122],[99,"George Kittle","TE","SF",9,93],[100,"Jordan Mason","RB","MIN",36,139],[101,"De'Zhaun Stribling","WR","SF",45,149],[102,"Bo Nix","QB","DEN",12,86],[103,"Jaxson Dart","QB","NYG",13,76],[104,"RJ Harvey","RB","DEN",37,138],[105,"KC Concepcion","WR","CLE",46,144],[106,"Matthew Golden","WR","GB",47,102],[107,"Makai Lemon","WR","PHI",48,141],[108,"Dalton Kincaid","TE","BUF",10,131],[109,"Matthew Stafford","QB","LAR",14,80],[110,"Patrick Mahomes","QB","KC",15,106],[111,"Wan'Dale Robinson","WR","TEN",49,113],[112,"Kenneth Gainwell","RB","TB",38,117],[113,"Kyler Murray","QB","MIN",16,146],[114,"Jared Goff","QB","DET",17,137],[115,"Kyle Monangai","RB","CHI",39,128],[116,"Rachaad White","RB","WAS",40,136],[117,"Travis Kelce","TE","KC",11,97],[118,"Xavier Worthy","WR","KC",50,122],[119,"Dallas Goedert","TE","PHI",12,98],[120,"Chris Rodriguez","RB","JAX",41,0],[121,"Jalen Coker","WR","CAR",51,0],[122,"Jakobi Meyers","WR","JAX",52,113],[123,"Jordan Love","QB","GB",18,0],[124,"Isaiah Likely","TE","NYG",13,127],[125,"Romeo Doubs","WR","NE",53,151],[126,"Aaron Jones","RB","MIN",42,132],[127,"Jordyn Tyson","WR","NO",54,0],[128,"Baker Mayfield","QB","TB",19,148],[129,"Keaton Mitchell","RB","LAC",43,0],[130,"Juwan Johnson","TE","NO",14,0],[131,"Malik Willis","QB","MIA",20,0],[132,"Tyler Shough","QB","NO",21,155],[133,"Mark Andrews","TE","BAL",15,121],[134,"Woody Marks","RB","HOU",44,148],[135,"Khalil Shakir","WR","BUF",55,124],[136,"Rashid Shaheed","WR","SEA",56,154],[137,"Mike Washington Jr.","RB","LV",45,0],[138,"Jake Ferguson","TE","DAL",16,111],[139,"Tyjae Spears","RB","TEN",46,0],[140,"Denzel Boston","WR","CLE",57,0],[141,"Deebo Samuel","WR","SF",58,130],[142,"Tyler Allgeier","RB","ARI",47,0],[143,"Jonah Coleman","RB","DEN",48,0],[144,"Tank Bigsby","RB","PHI",49,0],[145,"MarShawn Lloyd","RB","GB",50,0],[146,"Sam Darnold","QB","SEA",22,0],[147,"Daniel Jones","QB","IND",23,0],[148,"Chigoziem Okonkwo","TE","WAS",17,0],[149,"Keenan Allen","WR","IND",59,0],[150,"Brenton Strange","TE","JAX",18,0],[151,"Zach Charbonnet","RB","SEA",51,156],[152,"Adonai Mitchell","WR","NYJ",60,0],[153,"C.J. Stroud","QB","HOU",24,0],[154,"Tre Tucker","WR","LV",61,0],[155,"Hunter Henry","TE","NE",19,143],[156,"Dalton Schultz","TE","HOU",20,0],[157,"Jalen McMillan","WR","TB",62,0],[158,"Pat Bryant","WR","DEN",63,0],[159,"Terrance Ferguson","TE","LAR",21,0],[160,"Brian Robinson","RB","ATL",52,0],[161,"Dontayvion Wicks","WR","PHI",64,0],[162,"Bryce Young","QB","CAR",25,0],[163,"Ryan Flournoy","WR","DAL",65,0],[164,"HOU D/ST","DST","HOU",1,89],[165,"Dylan Sampson","RB","CLE",53,0],[166,"Braelon Allen","RB","NYJ",54,0],[167,"Emmett Johnson","RB","KC",55,0],[168,"SEA D/ST","DST","SEA",2,110],[169,"LAR D/ST","DST","LAR",3,108],[170,"Ray Davis","RB","BUF",56,0],[171,"Cam Ward","QB","TEN",26,0],[172,"DEN D/ST","DST","DEN",4,99],[173,"AJ Barner","TE","SEA",22,0],[174,"Tre Harris","WR","LAC",66,0],[175,"Jalen Nailor","WR","LV",67,0],[176,"Brandon Aubrey","K","DAL",1,88],[177,"Kayshon Boutte","WR","HOU",68,0],[178,"Travis Hunter","WR","JAX",69,121],[179,"Ja'Kobi Lane","WR","BAL",70,0],[180,"T.J. Hockenson","TE","MIN",23,133],[181,"Omar Cooper Jr.","WR","NYJ",71,0],[182,"Isiah Pacheco","RB","DET",57,0],[183,"PHI D/ST","DST","PHI",5,136],[184,"Jauan Jennings","WR","MIN",72,0],[185,"Jerry Jeudy","WR","CLE",73,0],[186,"JAX D/ST","DST","JAX",6,0],[187,"Kaelon Black","RB","SF",58,0],[188,"Jaydon Blue","RB","DAL",59,0],[189,"Cameron Dicker","K","LAC",2,108],[190,"Ka'imi Fairbairn","K","HOU",3,134],[191,"Caleb Douglas","WR","MIA",74,0],[192,"PIT D/ST","DST","PIT",7,118],[193,"LAC D/ST","DST","LAC",8,0],[194,"Alvin Kamara","RB","NO",60,0],[195,"Tyrone Tracy","RB","NYG",61,0],[196,"Greg Dulcich","TE","MIA",24,0],[197,"Jason Myers","K","SEA",4,120],[198,"Cam Little","K","JAX",5,141],[199,"NE D/ST","DST","NE",9,151],[200,"Jaylin Noel","WR","HOU",75,0],[201,"MIN D/ST","DST","MIN",10,0],[202,"BAL D/ST","DST","BAL",11,134],[203,"Sean Tucker","RB","TB",62,0],[204,"Devaughn Vele","WR","NO",76,0],[205,"Kenyon Sadiq","TE","NYJ",25,147],[206,"Calvin Ridley","WR","TEN",77,0],[207,"Eddy Pineiro","K","SF",6,150],[208,"Najee Harris","RB","NYG",63,0],[209,"Cyrus Allen","WR","KC",78,0],[210,"Nicholas Singleton","RB","TEN",64,0],[211,"Malik Washington","WR","MIA",79,0],[212,"Fernando Mendoza","QB","LV",27,0],[213,"Aaron Rodgers","QB","PIT",28,0],[214,"Kaytron Allen","RB","WAS",65,0],[215,"Gunnar Helm","TE","TEN",26,0],[216,"Pat Freiermuth","TE","PIT",27,0],[217,"Rashod Bateman","WR","BAL",80,0],[218,"Kimani Vidal","RB","LAC",66,0],[219,"GB D/ST","DST","GB",12,0],[220,"Cade Otton","TE","TB",28,0],[221,"Geno Smith","QB","NYJ",29,0],[222,"Tyler Loop","K","BAL",7,0],[223,"Jacoby Brissett","QB","ARI",30,0],[224,"James Conner","RB","ARI",67,0],[225,"KC D/ST","DST","KC",13,0],[226,"CLE D/ST","DST","CLE",14,155],[227,"Isaac TeSlaa","WR","DET",81,0],[228,"Oronde Gadsden","TE","LAC",29,0],[229,"Seth McGowan","RB","IND",68,0],[230,"Justice Hill","RB","BAL",69,0],[231,"Chris Bell","WR","MIA",82,0],[232,"Jake Bates","K","DET",8,157],[233,"Cairo Santos","K","CHI",9,0],[234,"Malachi Fields","WR","NYG",83,0],[235,"Evan McPherson","K","CIN",10,0],[236,"Demond Claiborne","RB","MIN",70,0],[237,"DET D/ST","DST","DET",15,153],[238,"Zachariah Branch","WR","ATL",84,0],[239,"BUF D/ST","DST","BUF",16,0],[240,"Cooper Kupp","WR","SEA",85,0],[241,"SF D/ST","DST","SF",17,0],[242,"Samaje Perine","RB","CIN",71,0],[243,"George Holani","RB","SEA",72,0],[244,"Ted Hurst","WR","TB",86,0],[245,"Will Reichard","K","MIN",11,0],[246,"Tank Dell","WR","HOU",87,155],[247,"Harrison Mevis","K","LAR",12,133],[248,"Colby Parkinson","TE","LAR",30,0],[249,"Germie Bernard","WR","PIT",88,0],[250,"Troy Franklin","WR","DEN",89,0],[251,"Chase McLaughlin","K","TB",13,0],[252,"Jack Bech","WR","LV",90,0],[253,"Chris Boswell","K","PIT",14,0],[254,"Darnell Mooney","WR","NYG",91,0],[255,"Ollie Gordon","RB","MIA",73,0],[256,"Antonio Williams","WR","WAS",92,0],[257,"David Njoku","TE","LAC",31,0],[258,"Isaiah Davis","RB","NYJ",74,0],[259,"Charlie Kolar","TE","LAC",32,0],[260,"Tyquan Thornton","WR","KC",93,0],[261,"Evan Engram","TE","DEN",33,0],[262,"Kirk Cousins","QB","LV",31,0],[263,"Wil Lutz","K","DEN",15,0],[264,"Jaylen Wright","RB","MIA",75,0],[265,"Keon Coleman","WR","BUF",94,0],[266,"Harrison Butker","K","KC",16,145],[267,"Jahan Dotson","WR","ATL",95,0],[268,"Emanuel Wilson","RB","SEA",76,0],[269,"Elijah Sarratt","WR","BAL",96,0],[270,"Tua Tagovailoa","QB","ATL",32,0],[271,"DAL D/ST","DST","DAL",18,0],[272,"Adam Randall","RB","BAL",77,0],[273,"Malik Davis","RB","DAL",78,0],[274,"Michael Penix Jr.","QB","ATL",33,0],[275,"Tory Horton","WR","SEA",97,0],[276,"NO D/ST","DST","NO",19,0],[277,"Jordan James","RB","SF",79,0],[278,"Darius Slayton","WR","NYG",98,0],[279,"Darren Waller","TE","CAR",34,0],[280,"Xavier Legette","WR","CAR",99,0],[281,"IND D/ST","DST","IND",20,0],[282,"Devin Singletary","RB","NYG",80,0],[283,"Darnell Washington","TE","PIT",35,0],[284,"Shedeur Sanders","QB","CLE",34,0],[285,"Demario Douglas","WR","NE",100,0],[286,"Eli Stowers","TE","PHI",36,0],[287,"Chris Brooks","RB","GB",81,0],[288,"Michael Mayer","TE","LV",37,0],[289,"ATL D/ST","DST","ATL",21,0],[290,"Christian Kirk","WR","SF",101,0],[291,"CHI D/ST","DST","CHI",22,0],[293,"Kendre Miller","RB","NO",82,0],[294,"Xavier Hutchinson","WR","HOU",102,0],[295,"Chimere Dike","WR","TEN",103,0],[296,"Tahj Brooks","RB","CIN",83,0],[297,"Mike Gesicki","TE","CIN",38,0],[298,"DJ Giddens","RB","IND",84,0],[299,"Eli Raridon","TE","NE",39,0],[300,"Elic Ayomanor","WR","TEN",104,0],[301,"Mason Taylor","TE","NYJ",40,0]];
+
+var POS={QB:"#FF7A85",RB:"#46D6A0",WR:"#62A8FF",TE:"#FFB454",K:"#A98BFF",DST:"#8FA3B0"};
+var ORDER=["QB","RB","WR","TE","K","DST"];
+var KEY="ffdraft2026";
+var byId={},i;
+for(i=0;i<P.length;i++) byId[P[i][0]]=P[i];
+
+var S={teams:12,slot:6,drafted:{},seq:[],offset:0,hideKD:true,setupDone:false};
+try{var raw=localStorage.getItem(KEY); if(raw){var o=JSON.parse(raw); for(var k in o) S[k]=o[k];}}catch(e){}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}
+
+var tab="board", q="", posFilter="ALL", leaving={}, armed=false, toastTimer=null;
+var $=function(id){return document.getElementById(id);};
+function show(el,yes){el.classList[yes?"remove":"add"]("hide");}
+
+function pickFor(r,t,s){return (r-1)*t+(r%2===1?s:t-s+1);}
+function myPicks(){var a=[];for(var r=1;r<=22;r++)a.push(pickFor(r,S.teams,S.slot));return a;}
+
+var rowEls={};
+function buildRows(){
+  var h="";
+  for(var i=0;i<P.length;i++){
+    var p=P[i], id=p[0];
+    h+='<div class="row" data-id="'+id+'">'+
+       '<div class="strike"></div>'+
+       '<button class="main" data-act="them"><span class="rk mono">'+id+'</span>'+
+       '<span class="nmwrap"><span class="nm cond">'+p[1].replace(/&/g,"&amp;").replace(/</g,"&lt;")+'</span>'+
+       '<span class="meta"><i class="pdot" style="background:'+POS[p[2]]+'"></i>'+
+       '<span style="color:'+POS[p[2]]+';font-weight:700">'+p[2]+(p[4]||"")+'</span>'+
+       '<span>'+p[3]+'</span></span></span>'+
+       '<span class="right"><span class="adp mono">'+(p[5]?"ADP "+p[5]:"late")+'</span>'+
+       '<span class="v wait">WAIT</span></span></button>'+
+       '<button class="plus" data-act="me">+</button></div>';
+  }
+  $("rows").innerHTML=h;
+  var nodes=$("rows").children;
+  for(var j=0;j<nodes.length;j++){
+    var n=nodes[j];
+    rowEls[n.getAttribute("data-id")]={el:n,v:n.querySelector(".v"),strike:n.querySelector(".strike")};
+  }
+}
+
+function render(){
+  var picks=myPicks();
+  var cur=S.seq.length+1+S.offset;
+  var onClock=picks.indexOf(cur)>-1;
+  var next=null,after=null;
+  for(var i=0;i<picks.length;i++){if(picks[i]>=cur){next=picks[i];after=picks[i+1]||999;break;}}
+  if(next===null){next=999;after=999;}
+  var round=Math.max(1,Math.ceil(cur/S.teams));
+  var horizon=onClock?after:next;
+
+  $("clockbar").className="clockbar"+(onClock?" live":"");
+  $("pickno").textContent=onClock?"YOU'RE UP":"PICK "+cur;
+  $("subline").innerHTML=onClock
+    ? "Pick <b>"+cur+"</b> &middot; Rd "+round+" &middot; back at <b>"+after+"</b>"
+    : "Rd "+round+" &middot; your pick <b>#"+next+"</b> in <b>"+(next-cur)+"</b>";
+
+  $("ruleslot").innerHTML = onClock
+    ? '<div class="rule">Take the highest guy marked <b style="color:#FF6B5A">NOW</b>. Anyone marked WAIT should still be there at '+after+'.</div>' : "";
+
+  var term=q.trim().toLowerCase(), visible=0;
+  for(var i=0;i<P.length;i++){
+    var p=P[i], id=p[0], r=rowEls[id], vis;
+    var gone=S.drafted[id]&&!leaving[id];
+    if(gone) vis=false;
+    else if(term) vis=p[1].toLowerCase().indexOf(term)>-1;
+    else if(posFilter!=="ALL"&&p[2]!==posFilter) vis=false;
+    else if(S.hideKD&&(p[2]==="K"||p[2]==="DST")&&round<10) vis=false;
+    else vis=true;
+    r.el.style.display=vis?"":"none";
+    if(vis){
+      visible++;
+      var kind,txt,adp=p[5];
+      if(!adp){kind="wait";txt="WAIT";}
+      else if(adp<id-30){kind="early";txt="REACH";}
+      else if(adp<=horizon){kind="now";txt="NOW";}
+      else if(adp<=horizon+S.teams*0.6){kind="tight";txt="TIGHT";}
+      else {kind="wait";txt="WAIT";}
+      if(r.v.textContent!==txt){r.v.textContent=txt;}
+      r.v.className="v "+kind;
+    }
+  }
+  show($("noneLeft"),visible===0&&tab==="board");
+
+  var mineArr=[],n;
+  for(i=0;i<S.seq.length;i++){if(S.drafted[S.seq[i]]==="me"){n=byId[S.seq[i]];if(n)mineArr.push(n);}}
+  $("bMine").textContent=mineArr.length;
+  $("bLog").textContent=S.seq.length;
+
+  if(tab==="mine"){
+    var cnt={},h="";
+    for(i=0;i<ORDER.length;i++)cnt[ORDER[i]]=0;
+    for(i=0;i<mineArr.length;i++)cnt[mineArr[i][2]]++;
+    h+='<div style="display:flex;gap:6px;padding:12px 12px 4px;flex-wrap:wrap">';
+    for(i=0;i<ORDER.length;i++){var K2=ORDER[i];
+      h+='<div style="background:#171E25;border-radius:8px;padding:7px 11px;font-size:12px;font-weight:700">'+
+         '<span style="color:'+POS[K2]+'">'+K2+'</span> <span class="mono" style="color:'+(cnt[K2]?"#EDF2F5":"#4A5561")+'">'+cnt[K2]+'</span></div>';}
+    h+='</div>';
+    if(!mineArr.length) h+='<div class="empty">No picks yet.<br>Hit <span style="color:#FFC53D">+</span> on the board when you take someone.</div>';
+    for(i=0;i<mineArr.length;i++){var p=mineArr[i];
+      h+='<div class="row"><div class="main"><span class="rk mono">'+p[0]+'</span><span class="nmwrap">'+
+         '<span class="nm cond">'+p[1]+'</span><span class="meta"><i class="pdot" style="background:'+POS[p[2]]+'"></i>'+
+         '<span style="color:'+POS[p[2]]+';font-weight:700">'+p[2]+p[4]+'</span><span>'+p[3]+'</span>'+
+         (p[5]?'<span>&middot; usually goes '+p[5]+'</span>':'')+'</span></span></div>'+
+         '<button class="undoB" data-undo="'+p[0]+'">&#8617;</button></div>';}
+    $("mine").innerHTML=h;
+  }
+  if(tab==="log"){
+    var h2='<div class="sec">MOST RECENT FIRST &middot; TAP &#8617; TO PUT SOMEONE BACK</div>';
+    if(!S.seq.length) h2+='<div class="empty">Nothing marked off yet.</div>';
+    for(i=S.seq.length-1;i>=0;i--){var p=byId[S.seq[i]];if(!p)continue;
+      var isMe=S.drafted[p[0]]==="me";
+      h2+='<div class="row"><div class="main"><span class="rk mono">'+(i+1)+'</span><span class="nmwrap">'+
+          '<span class="nm cond" style="color:'+(isMe?"#FFC53D":"#EDF2F5")+'">'+p[1]+'</span>'+
+          '<span class="meta"><span style="color:'+POS[p[2]]+';font-weight:700">'+p[2]+p[4]+'</span>'+
+          '<span>'+p[3]+'</span><span>&middot; '+(isMe?"yours":"taken")+'</span></span></span></div>'+
+          '<button class="undoB" data-undo="'+p[0]+'">&#8617;</button></div>';}
+    $("log").innerHTML=h2;
+  }
+  save();
+}
+
+function take(id,who){
+  if(S.drafted[id])return;
+  var p=byId[id];
+  S.drafted[id]=who; S.seq.push(id); leaving[id]=true;
+  var r=rowEls[id];
+  r.strike.className="strike"+(who==="me"?" mine":"");
+  r.el.classList.add("out");
+  if(navigator.vibrate)navigator.vibrate(who==="me"?30:12);
+  setTimeout(function(){delete leaving[id];r.el.classList.remove("out");render();},250);
+  $("toastT").textContent=p[1]+" — "+(who==="me"?"yours":"off the board");
+  $("toastU").setAttribute("data-id",id);
+  show($("toast"),true);
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(function(){show($("toast"),false);},5000);
+  render();
+}
+function undo(id){
+  delete S.drafted[id];
+  var ix=S.seq.indexOf(id); if(ix>-1)S.seq.splice(ix,1);
+  delete leaving[id];
+  if(rowEls[id])rowEls[id].el.classList.remove("out");
+  show($("toast"),false);
+  render();
+}
+
+$("rows").addEventListener("click",function(e){
+  var b=e.target.closest("button[data-act]"); if(!b)return;
+  var id=b.parentNode.getAttribute("data-id");
+  take(parseInt(id,10),b.getAttribute("data-act"));
+});
+function undoDelegate(e){
+  var b=e.target.closest("button[data-undo]"); if(!b)return;
+  undo(parseInt(b.getAttribute("data-undo"),10));
+}
+$("mine").addEventListener("click",undoDelegate);
+$("log").addEventListener("click",undoDelegate);
+$("toastU").addEventListener("click",function(){undo(parseInt(this.getAttribute("data-id"),10));});
+
+$("q").addEventListener("input",function(){q=this.value;show($("qx"),!!q);render();});
+$("qx").addEventListener("click",function(){q="";$("q").value="";show($("qx"),false);render();});
+$("minus").addEventListener("click",function(){S.offset--;render();});
+$("plus2").addEventListener("click",function(){S.offset++;render();});
+$("gear").addEventListener("click",function(){buildSheet();show($("sheet"),true);});
+$("sheetDone").addEventListener("click",function(){show($("sheet"),false);});
+$("sheet").addEventListener("click",function(e){if(e.target===this)show($("sheet"),false);});
+
+$("nav").addEventListener("click",function(e){
+  var b=e.target.closest("button[data-tab]"); if(!b)return;
+  tab=b.getAttribute("data-tab");
+  var bs=this.querySelectorAll("button");
+  for(var i=0;i<bs.length;i++)bs[i].className=bs[i]===b?"on":"";
+  show($("board"),tab==="board");show($("mine"),tab==="mine");show($("log"),tab==="log");
+  show($("boardctl"),tab==="board");
+  render();
+});
+
+function chipRow(){
+  var h="",all=["ALL"].concat(ORDER);
+  for(var i=0;i<all.length;i++)h+='<button class="chip'+(posFilter===all[i]?" on":"")+'" data-p="'+all[i]+'">'+all[i]+'</button>';
+  $("chips").innerHTML=h;
+}
+$("chips").addEventListener("click",function(e){
+  var b=e.target.closest("button[data-p]"); if(!b)return;
+  posFilter=b.getAttribute("data-p"); chipRow(); render();
+});
+
+function optGrid(el,vals,cur,cb){
+  var h="";
+  for(var i=0;i<vals.length;i++)h+='<button class="opt'+(vals[i]===cur?" on":"")+'" data-v="'+vals[i]+'">'+vals[i]+'</button>';
+  el.innerHTML=h;
+  el.onclick=function(e){var b=e.target.closest("button[data-v]");if(b)cb(parseInt(b.getAttribute("data-v"),10));};
+}
+function buildSheet(){
+  optGrid($("stTeams"),[8,10,12,14,16],S.teams,function(v){S.teams=v;if(S.slot>v)S.slot=v;buildSheet();render();});
+  var slots=[];for(var i=1;i<=S.teams;i++)slots.push(i);
+  optGrid($("stSlot"),slots,S.slot,function(v){S.slot=v;buildSheet();render();});
+  $("tgKD").textContent="Kickers & defenses: "+(S.hideKD?"hidden until round 10":"always showing");
+  $("rsCount").textContent="Reset pick counter to "+(S.seq.length+1);
+  $("wipe").textContent=armed?"Tap again to erase every pick":"Start a new draft";
+}
+$("tgKD").addEventListener("click",function(){S.hideKD=!S.hideKD;buildSheet();render();});
+$("rsCount").addEventListener("click",function(){S.offset=0;buildSheet();render();});
+$("wipe").addEventListener("click",function(){
+  if(armed){S.drafted={};S.seq=[];S.offset=0;armed=false;leaving={};show($("sheet"),false);render();}
+  else{armed=true;buildSheet();setTimeout(function(){armed=false;buildSheet();},4000);}
+});
+
+function buildSetup(){
+  optGrid($("suTeams"),[8,10,12,14,16],S.teams,function(v){S.teams=v;if(S.slot>v)S.slot=v;buildSetup();});
+  var slots=[];for(var i=1;i<=S.teams;i++)slots.push(i);
+  optGrid($("suSlot"),slots,S.slot,function(v){S.slot=v;buildSetup();});
+}
+$("suGo").addEventListener("click",function(){S.setupDone=true;start();});
+
+function start(){
+  show($("setup"),false);show($("top"),true);show($("nav"),true);
+  show($("board"),tab==="board");
+  chipRow();render();
+}
+buildRows();
+if(S.setupDone){start();}else{buildSetup();}
+</script>
+</body>
+</html>
